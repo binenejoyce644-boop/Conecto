@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Connecto - Mini Réseau Social</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/socket.io/socket.io.js"></script>
+</head>
+
+<body class="bg-gray-100 font-sans">
+    <div class="max-w-2xl mx-auto mt-8 bg-white p-6 rounded-2xl shadow-lg">
+
+        <h1 class="text-3xl font-bold text-center mb-6 text-indigo-600">🌐 Connecto</h1>
+
+        <div id="auth" class="space-y-4 text-center">
+            <input id="username" placeholder="Entrez votre pseudo" class="border rounded-lg p-2 w-full" />
+            <button id="registerBtn" class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700">Se connecter</button>
+            <p id="authError" class="text-red-500"></p>
+        </div>
+
+        <div id="app" class="hidden">
+            <div class="flex justify-between items-center mb-4">
+                <span id="currentUser" class="font-semibold text-indigo-700"></span>
+                <button id="logoutBtn" class="text-sm text-red-500">Déconnexion</button>
+            </div>
+
+            <textarea id="postText" class="w-full border rounded-lg p-2" placeholder="Exprimez-vous..."></textarea>
+            <button id="postBtn" class="bg-indigo-600 text-white px-4 py-2 mt-2 rounded-lg hover:bg-indigo-700 w-full">Publier</button>
+
+            <div id="feed" class="mt-6 space-y-4"></div>
+        </div>
+
+    </div>
+
+    <script>
+        const socket = io();
+
+        const authDiv = document.getElementById("auth");
+        const appDiv = document.getElementById("app");
+        const usernameInput = document.getElementById("username");
+        const registerBtn = document.getElementById("registerBtn");
+        const postBtn = document.getElementById("postBtn");
+        const postText = document.getElementById("postText");
+        const feed = document.getElementById("feed");
+        const currentUser = document.getElementById("currentUser");
+        const logoutBtn = document.getElementById("logoutBtn");
+        const authError = document.getElementById("authError");
+
+        let user = null;
+        let posts = [];
+
+        registerBtn.onclick = () => {
+            const username = usernameInput.value.trim();
+            if (username) socket.emit("register", username);
+        };
+
+        socket.on("register_success", (u) => {
+            user = u;
+            authDiv.classList.add("hidden");
+            appDiv.classList.remove("hidden");
+            currentUser.textContent = "Connecté : " + user.username;
+        });
+
+        socket.on("register_failed", (msg) => {
+            authError.textContent = msg;
+        });
+
+        logoutBtn.onclick = () => location.reload();
+
+        postBtn.onclick = () => {
+            if (postText.value.trim()) {
+                const post = {
+                    author: user.username,
+                    text: postText.value,
+                    likes: 0
+                };
+                socket.emit("new_post", post);
+                postText.value = "";
+            }
+        };
+
+        socket.on("new_post", (post) => {
+            posts.push(post);
+            renderPosts();
+        });
+
+        socket.on("update_posts", (data) => {
+            posts = data;
+            renderPosts();
+        });
+
+        function renderPosts() {
+            feed.innerHTML = "";
+            posts.forEach((p, i) => {
+                const div = document.createElement("div");
+                div.className = "border p-3 rounded-lg bg-gray-50";
+                div.innerHTML = `
+          <p><strong>${p.author}</strong></p>
+          <p>${p.text}</p>
+          <button onclick="likePost(${i})" class="text-indigo-500 mt-2">❤️ ${p.likes}</button>
+        `;
+                feed.appendChild(div);
+            });
+        }
+
+        function likePost(i) {
+            socket.emit("like_post", i);
+        }
+    </script>
+</body>
+
+</html>
